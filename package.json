@@ -1,0 +1,10 @@
+{
+  "name": "lootlens-gemsloot-extension",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Chromium extension that finds profitable in-app purchase milestones on Gemsloot and filters Ascend offers by platform.",
+  "scripts": {
+    "test": "node --test tests/core.test.js",
+    "check": "node --check src/core.js && node --check src/app.js && node --check src/background.js && node --test tests/core.test.js"
+  }
+}
