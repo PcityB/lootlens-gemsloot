@@ -73,13 +73,17 @@
     return Number.isFinite(n) ? n : null;
   }
 
+  /** Boost fraction that applies to a step (a step boost wins over the offer boost). */
+  function stepBoostFraction(step, offer) {
+    const stepBoost = Number(step && step.boost) || 0;
+    const offerBoost = Number(offer && offer.boost_full) || Number(offer && offer.boostFull) || 0;
+    return stepBoost > 0 ? stepBoost : offerBoost;
+  }
+
   /** Return the effective payout of a step, including any boost. */
   function effectiveStepPayout(step, offer) {
     const points = Number(step && step.points) || 0;
-    const stepBoost = Number(step && step.boost) || 0;
-    const offerBoost = Number(offer && offer.boost_full) || Number(offer && offer.boostFull) || 0;
-    const boost = stepBoost > 0 ? stepBoost : offerBoost;
-    return points * (1 + boost);
+    return points * (1 + stepBoostFraction(step, offer));
   }
 
   /** True when a milestone name describes a purchase, spend or order step. */
@@ -178,6 +182,7 @@
   function classifyPurchaseStep(step, offer) {
     if (!isPurchaseStep(step)) return null;
     const name = String(step.name || '').trim();
+    const boost = stepBoostFraction(step, offer);
     const payoutRaw = effectiveStepPayout(step, offer);
     if (!(payoutRaw > 0.004)) return null;
 
@@ -210,6 +215,8 @@
       quantity,
       profit,
       roi,
+      boost,
+      boosted: boost > 0,
       repeatable: isRepeatableStep(step, name),
       expireHours: Number(step.expire_hours) || 0,
     };
@@ -262,6 +269,14 @@
     });
   }
 
+  /** True when Gemsloot shows a boost on the offer or on any of its steps. */
+  function isBoostedOffer(offer) {
+    if (!offer) return false;
+    if (typeof offer.boosted === 'boolean') return offer.boosted;
+    if ((Number(offer.maxBoost) || 0) > 0 || (Number(offer.boostFull) || 0) > 0 || offer.boostDisplay) return true;
+    return Array.isArray(offer.purchaseMilestones) && offer.purchaseMilestones.some(function (m) { return Number(m && m.boost) > 0; });
+  }
+
   /** Turn the raw offer detail + list summary into the compact object we store. */
   function normalizeOffer(detail, listMeta) {
     const d = detail || {};
@@ -269,6 +284,12 @@
     const steps = Array.isArray(d.steps) ? d.steps : [];
     const offerForBoost = { boost_full: d.boost_full || 0 };
     const categories = Object.keys(Object.assign({}, meta.category || {}, d.my_category || {}));
+    let maxBoost = Number(d.boost_full) || 0;
+    steps.forEach(function (step) {
+      const b = Number(step && step.boost) || 0;
+      if (b > maxBoost) maxBoost = b;
+    });
+    const boostDisplay = String(d.boost_display || meta.boost_display || '').trim();
 
     let total = 0;
     steps.forEach(function (step) { total += effectiveStepPayout(step, offerForBoost); });
@@ -312,6 +333,9 @@
       loc: Array.isArray(d.loc) ? d.loc.slice() : [],
       categories,
       boostFull: Number(d.boost_full) || 0,
+      maxBoost: maxBoost,
+      boostDisplay: boostDisplay,
+      boosted: maxBoost > 0 || boostDisplay !== '',
       purchaseMilestones: milestones,
       hasPurchase: milestones.length > 0,
       bestProfit: bestKnownProfit,
@@ -501,6 +525,7 @@
     const mode = MODE_OPTIONS.indexOf(f.mode) !== -1 ? f.mode : 'purchase';
     const sort = SORT_OPTIONS.indexOf(f.sort) !== -1 ? f.sort : 'profit';
     const gamesOnly = f.offerType === 'games';
+    const boostedOnly = !!f.boostOnly;
     const saved = savedIds instanceof Set ? savedIds : new Set(savedIds || []);
     const uiPlatforms = PLATFORMS.filter(function (p) { return (f.platforms || []).indexOf(p) !== -1; });
     const rank = (f.rank === 1 || f.rank === '1') ? 1 : (f.rank === 2 || f.rank === '2') ? 2 : (f.rank === 3 || f.rank === '3') ? 3 : 0;
@@ -538,6 +563,7 @@
       if (f.savedOnly && !saved.has(offer.id)) return;
       if (rank && offer.tier !== rank) return;
       if (gamesOnly && offerKind(offer) !== 'app') return;
+      if (boostedOnly && !isBoostedOffer(offer)) return;
       const offerPlatforms = Array.isArray(offer.os) ? offer.os : [];
       if (uiPlatforms.length && !uiPlatforms.some(function (p) { return offerPlatforms.indexOf(p) !== -1; })) return;
       if (query.platforms.length && !query.platforms.every(function (p) { return offerPlatforms.indexOf(p) !== -1; })) return;
@@ -670,6 +696,7 @@
     OFFER_TYPE_LABELS: OFFER_TYPE_LABELS,
     round2: round2,
     finiteNumber: finiteNumber,
+    stepBoostFraction: stepBoostFraction,
     effectiveStepPayout: effectiveStepPayout,
     isPurchaseStep: isPurchaseStep,
     parseSpendFromText: parseSpendFromText,
@@ -679,6 +706,7 @@
     normalizeOffer: normalizeOffer,
     classifyOfferKind: classifyOfferKind,
     offerKind: offerKind,
+    isBoostedOffer: isBoostedOffer,
     tokenizeQuery: tokenizeQuery,
     parseQuery: parseQuery,
     sortMilestones: sortMilestones,
