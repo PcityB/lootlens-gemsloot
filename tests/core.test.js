@@ -198,7 +198,7 @@ const OFFERS = [
   ], { tier: 2 }),
 ];
 
-const base = { q: '', platforms: [], offerType: 'all', mode: 'purchase', sort: 'profit', minProfit: '', minRoi: '', maxSpend: '', minPayout: '', onlyProfitable: false, savedOnly: false, rank: 'all' };
+const base = { q: '', platforms: [], offerType: 'all', boostOnly: false, mode: 'purchase', sort: 'profit', minProfit: '', minRoi: '', maxSpend: '', minPayout: '', onlyProfitable: false, savedOnly: false, rank: 'all' };
 
 function select(overrides, saved) {
   return core.selectOffers(OFFERS, Object.assign({}, base, overrides || {}), saved || new Set());
@@ -325,6 +325,40 @@ test('selectOffers offerType "games" hides casino and finance offers', () => {
   assert.deepEqual(core.selectOffers(mixed, { ...base, sort: 'profit' }, new Set()).rows.map((r) => r.offer.id), ['c1', 'f1', 'g']);
   assert.deepEqual(core.selectOffers(mixed, { ...base, sort: 'profit', offerType: 'games' }, new Set()).rows.map((r) => r.offer.id), ['g']);
   assert.deepEqual(core.selectOffers(mixed, { ...base, mode: 'any', offerType: 'games' }, new Set()).rows, []);
+});
+
+test('boosted filter keeps only offers with boosted steps or a shown boost', () => {
+  const plain = offer('p', 'Plain Game', { android: {} }, [step('Spend $1.99', 2.42)]);
+  const stepBoost = offer('sb', 'Step Boost', { android: {} }, [step('Spend $1.99', 2, { boost: 0.5 })]);
+  const displayBoost = offer('db', 'Shown Boost', { ios: {} }, [step('Spend $2.99', 4)], { boost_display: '+25%' });
+  const fullBoost = offer('fb', 'Full Boost', { ios: {} }, [step('Spend $4.99', 5)], { boost_full: 0.1 });
+  const list = [plain, stepBoost, displayBoost, fullBoost];
+
+  assert.equal(plain.boosted, false);
+  assert.equal(stepBoost.boosted, true);
+  assert.equal(stepBoost.maxBoost, 0.5);
+  assert.equal(stepBoost.purchaseMilestones[0].boost, 0.5);
+  assert.equal(stepBoost.purchaseMilestones[0].payout, 3);
+  assert.equal(displayBoost.boosted, true);
+  assert.equal(displayBoost.boostDisplay, '+25%');
+  assert.equal(fullBoost.boosted, true);
+  assert.equal(fullBoost.purchaseMilestones[0].boost, 0.1);
+  assert.equal(fullBoost.purchaseMilestones[0].payout, 5.5);
+
+  assert.equal(core.isBoostedOffer(plain), false);
+  assert.equal(core.isBoostedOffer(stepBoost), true);
+  assert.equal(core.isBoostedOffer({ name: 'Old', boostDisplay: '+10%' }), true);
+  assert.equal(core.isBoostedOffer({ name: 'Old', purchaseMilestones: [{ boost: 0.2 }] }), true);
+  assert.equal(core.isBoostedOffer({ name: 'Old', boostDisplay: '', purchaseMilestones: [] }), false);
+
+  const boosted = core.selectOffers(list, { ...base, sort: 'profit', boostOnly: true }, new Set());
+  assert.deepEqual(boosted.rows.map((r) => r.offer.id).sort(), ['db', 'fb', 'sb']);
+  const all = core.selectOffers(list, { ...base, sort: 'profit', boostOnly: false }, new Set());
+  assert.equal(all.rows.length, 4);
+  // The boost filter combines with the games and apps filter.
+  const casinoBoost = offer('cb', 'Lucky Slots Casino', { android: {} }, [step('Spend $4.99', 10, { boost: 0.5 })]);
+  const mixed = core.selectOffers(list.concat([casinoBoost]), { ...base, boostOnly: true, offerType: 'games' }, new Set());
+  assert.deepEqual(mixed.rows.map((r) => r.offer.id).sort(), ['db', 'fb', 'sb']);
 });
 
 test('badgeForOffer shows best profit, any-purchase payout or nothing', () => {

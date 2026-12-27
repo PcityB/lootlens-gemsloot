@@ -21,8 +21,9 @@ Click the **LootLens** pill in the bottom-right corner, or click the extension t
   - Repeatable steps are counted once per completion, not multiplied.
   - Payouts include step or offer boosts when Gemsloot shows one.
 - **Sorts by** best profit, highest payout, best ROI, lowest spend, or offer name. Choosing “'Make any purchase' milestones” switches the sort to highest payout, since those milestones have no stated spend.
-- **Filters by** offer type (all offers, or games and apps only), platform (Android, iOS, Windows, Mac), milestone type, minimum profit/ROI, maximum spend, minimum payout, profitable only, and saved offers.
+- **Filters by** offer type (all offers, or games and apps only), boost (all offers, or boosted offers only), platform (Android, iOS, Windows, Mac), milestone type, minimum profit/ROI, maximum spend, minimum payout, profitable only, and saved offers.
 - **"Games & apps" offer type** hides casino/gambling offers and finance/deposit offers. Example: with "Games & apps" on, the top profit result is a game milestone (FarmVille 3, +$26.00) instead of SoFi deposit offers or Spree Casino. The chip is in the drawer's controls and in the native Ascend bar.
+- **"Boosted only" boost filter** keeps offers where Gemsloot shows a boost: a non-empty `boost_display` badge on the offer, a `boost_full` value, or any step with a `boost` value above zero. Boosted offers also show a gold **Boosted** tag (for example `Boosted +50%`) on their cards. The chip is in the drawer's controls and in the native Ascend bar, and it works together with the other filters.
 - **Search examples** (combine freely in the search box):
   - `monopoly` — offer or provider text
   - `"any purchase"` — exact phrase
@@ -31,8 +32,8 @@ Click the **LootLens** pill in the bottom-right corner, or click the extension t
   - `-android` — exclude a word
 - **Saves offers** with the star button, and opens the real Gemsloot offer window from any card.
 - **Ascend tab and native Ascend page**
-  - The Ascend tab lists every Ascend offer across all pages, with platform, offer type (all or games and apps), and rank filters (Gold, Silver, Bronze), sorting, and purchase-profit data.
-  - On `/rewards/ascend`, a **LootLens bar** is added directly above the native offer grid. Its platform chips hide native cards that do not match. Select two chips to show cards for either platform. The offer type chips also hide casino and finance cards. The same filters are shared with the drawer's Ascend tab.
+  - The Ascend tab lists every Ascend offer across all pages, with platform, offer type (all or games and apps), boost (all or boosted only), and rank filters (Gold, Silver, Bronze), sorting, and purchase-profit data.
+  - On `/rewards/ascend`, a **LootLens bar** is added directly above the native offer grid. Its platform chips hide native cards that do not match. Select two chips to show cards for either platform. The offer type chips also hide casino and finance cards, and the boost chips show only boosted cards. The same filters are shared with the drawer's Ascend tab.
   - Native Ascend cards get a small badge with the best known profit (for example `+$4.01`) or the best "any purchase" payout (for example `ANY $20.00`).
   - The native grid filters the cards already loaded on the page. Scroll down to load more, or open the LootLens drawer to see the complete Ascend list.
 
@@ -44,6 +45,7 @@ Click the **LootLens** pill in the bottom-right corner, or click the extension t
 - Milestones without a stated spend (most "make any purchase" steps) show **Spend not stated**. They can still be sorted by payout, but they cannot be ranked by profit.
 - Specific packs, Nth-purchase milestones, subscription steps, and multi-day purchase requirements without a price go to **Milestones with no price** instead of "make any purchase".
 - Some offers have boosted steps or a total that differs by a cent from the listed prize. The card's **Offer total** is the sum of all effective steps.
+- **Boosted offers** are offers that Gemsloot marks with a boost badge or gives a `boost` / `boost_full` value. The **Boosted only** filter keeps them and hides the rest. The boosted payout is already included in **Pays**, **Profit**, and **Offer total**.
 - Ads, surveys, and other non-purchase offers are not treated as purchase milestones.
 - **Games & apps classification** — each offer gets a kind: game/app, casino, or finance.
   - Gemsloot category tags decide first: `casino` and `sweepstake` mean casino; `save` means finance.
@@ -68,7 +70,7 @@ Click the **LootLens** pill in the bottom-right corner, or click the extension t
 No dependencies are needed for the extension itself.
 
 ```bash
-npm test          # 16 parser, filter, sorting, and formatting tests
+npm test          # 17 parser, filter, sorting, and formatting tests
 npm run check     # syntax checks + tests
 ```
 
@@ -76,7 +78,9 @@ Files:
 
 - `manifest.json`
 - `src/core.js` — pure parsing, normalization, filtering, sorting
-- `src/app.js` — drawer UI, API scanning, cache, native Ascend filtering
+- `src/app.js` — content-script part 1: shared state, API scanning, cache, root UI shell and banner
+- `src/ui.js` — content-script part 2: drawer controls, results and offer cards
+- `src/ascend.js` — content-script part 3: native Ascend bar, card filtering, routing and init
 - `src/background.js` — toolbar button toggle
 - `content.css` — drawer/bar styles and native Ascend badge/filter styles
 - `icons/` — toolbar and store icons
