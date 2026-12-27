@@ -28,7 +28,7 @@
   "content_scripts": [
     {
       "matches": ["https://gemsloot.com/*"],
-      "js": ["src/core.js", "src/app.js"],
+      "js": ["src/core.js", "src/app.js", "src/ui.js", "src/ascend.js"],
       "css": ["content.css"],
       "run_at": "document_idle"
     }
